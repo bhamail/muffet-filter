@@ -38,5 +38,9 @@
   {
     "url": "https://github.com/bhamail/muffet-filter/projects",
     "error": "400"
+  },
+  {
+    "url": "https://github.com/customer-stories",
+    "error": "500"
   }
 ]
