@@ -11,6 +11,7 @@ Application Options:
   -v, --verbose               Show more output
   -h, --help                  Show this help
       --version               Show version
+      --no-version            Suppress automatic version output
       --muffet-arg=           Additional argument passed to muffet executable.
       --ignore-empty-err-url  Ignore empty URL field in error links (only use
                               for special cases)

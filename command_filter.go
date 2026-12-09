@@ -36,8 +36,12 @@ func (c *commandFilter) runWithError(ss []string) (bool, error) {
 		c.print(help())
 		return true, nil
 	} else if args.Version {
-		c.print(agentName, " version \"", version, "\" ", date, " (", commit, ")")
+		c.print(versionInfo())
 		return true, nil
+	}
+
+	if !args.NoVersion {
+		_, _ = fmt.Fprintln(c.stderr, versionInfo())
 	}
 
 	// call muffet to generate json response
@@ -81,6 +85,10 @@ func (c *commandFilter) runWithError(ss []string) (bool, error) {
 	}
 
 	return true, nil
+}
+
+func versionInfo() string {
+	return fmt.Sprintf("%s version \"%s\" %s (%s)", agentName, version, date, commit)
 }
 
 func (c *commandFilter) print(xs ...any) {

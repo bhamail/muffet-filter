@@ -3,9 +3,10 @@ package main
 import (
 	"bytes"
 	"fmt"
-	"github.com/jessevdk/go-flags"
 	"log"
 	"os"
+
+	"github.com/jessevdk/go-flags"
 )
 
 func getUserHomeDir() (dirName string, err error) {
@@ -32,6 +33,7 @@ type arguments struct {
 	Verbose           bool     `short:"v" long:"verbose" description:"Show more output"`
 	Help              bool     `short:"h" long:"help" description:"Show this help"`
 	Version           bool     `long:"version" description:"Show version"`
+	NoVersion         bool     `long:"no-version" description:"Suppress automatic version output"`
 	MuffetArg         []string `long:"muffet-arg" description:"Additional argument passed to muffet executable."`
 	IgnoreEmptyErrUrl bool     `long:"ignore-empty-err-url" description:"Ignore empty URL field in error links (only use for special cases)"`
 	URL               string
