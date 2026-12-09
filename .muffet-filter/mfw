@@ -1,6 +1,6 @@
 #!/bin/sh
 # ----------------------------------------------------------------------------
-# muffet-filter wrapper
+# muffet-filter wrapper, version=0.0.2
 # ----------------------------------------------------------------------------
 PROJECT_ORG="bhamail"
 PROJECT_NAME="muffet-filter"
