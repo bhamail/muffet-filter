@@ -2,10 +2,12 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/stretchr/testify/assert"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestLoadReportBlankIsError(t *testing.T) {
@@ -148,6 +150,36 @@ func TestLoadReportEmptyLinks(t *testing.T) {
 	assert.Equal(t, Report{}, report)
 }
 
+func TestLoadReportInvalidLinks(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		link string
+		want string
+	}{
+		{"non-object link", `42`, "invalid link map"},
+		{"missing success URL", `{"status":200}`, "missing required field: 'Url'"},
+		{"missing success status", `{"url":"link","status":0}`, "missing required field: 'Status'"},
+		{"invalid success status type", `{"url":"link","status":"200"}`, "cannot unmarshal string"},
+		{"missing error message", `{"url":"link"}`, "missing required field: 'Error'"},
+		{"invalid error type", `{"url":"link","error":42}`, "cannot unmarshal number"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := parseResponse{`[{"url":"page","links":[` + tc.link + `]}]`}
+			report, err := resp.loadReport(&arguments{})
+			if assert.Error(t, err) {
+				assert.Contains(t, err.Error(), tc.want)
+			}
+			assert.Equal(t, Report{}, report)
+		})
+	}
+}
+
+func TestLoadReportIgnoreEmptyErrorURLStillRejectsMissingError(t *testing.T) {
+	resp := parseResponse{`[{"url":"page","links":[{"url":"link"}]}]`}
+	_, err := resp.loadReport(&arguments{IgnoreEmptyErrUrl: true})
+	assert.ErrorContains(t, err, "missing required field: 'Error'")
+}
+
 var expectedNearLast159UrlErrorToCheck = UrlToCheck{
 	Url: "https://help.sonatype.com/en/nexus-repository-3-37-0---3-37-3-release-notes.html",
 	Links: []interface{}{
@@ -249,6 +281,15 @@ func TestUrlErrorIsMatch(t *testing.T) {
 	assert.Equal(t, true, errLink.isMatch(UrlErrorLink{"a", "b"}))
 }
 
+func TestUrlErrorIsMatchInvalidPatterns(t *testing.T) {
+	link := UrlErrorLink{Url: "link", Error: "failure"}
+	assert.False(t, link.isMatch(UrlErrorLink{Url: "[", Error: "failure"}))
+	assert.False(t, link.isMatch(UrlErrorLink{Url: "link", Error: "["}))
+	// Exact values match even when they are not valid regular expressions.
+	link = UrlErrorLink{Url: "[", Error: "["}
+	assert.True(t, link.isMatch(link))
+}
+
 func TestUrlErrorIsMatchPatternInErrorParam(t *testing.T) {
 	errLink := UrlErrorLink{"a", "abcdefg"}
 	assert.Equal(t, true, errLink.isMatch(UrlErrorLink{"a", "abc.*"}))
@@ -288,6 +329,16 @@ func TestLoadIgnoreListBadArg(t *testing.T) {
 	args := arguments{IgnoresJson: "bad-ignore-file.json"}
 	ignores, err := loadIgnoreList(&args)
 	assert.EqualError(t, err, "stat bad-ignore-file.json: no such file or directory")
+	assert.Nil(t, ignores)
+}
+
+func TestLoadIgnoreListInvalidExplicitFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ignores.json")
+	if err := os.WriteFile(path, []byte(`not json`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ignores, err := loadIgnoreList(&arguments{IgnoresJson: path})
+	assert.Error(t, err)
 	assert.Nil(t, ignores)
 }
 func TestLoadIgnoreListMissingAllDefaults(t *testing.T) {
