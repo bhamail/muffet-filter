@@ -46,3 +46,5 @@ The `main` reference above tells GitHub to use the action files from that branch
 2. Create `.github/workflows/update-mfw.yml` in your repository with the complete YAML example above. If your wrapper is elsewhere, change `destination-file` to its path.
 3. Commit and push the workflow to your default branch. In the **Actions** tab, select **Update muffet-filter wrapper** and choose **Run workflow** to check immediately; it will also run weekly.
 4. If the upstream wrapper differs, review and merge the resulting pull request. If it matches, no update PR is needed. See the token note above if your PR checks must run automatically.
+
+Depending on your repository's Actions settings, a maintainer may need to approve workflow runs on a bot-created pull request before they run. This approval does not trigger workflows suppressed by the default `GITHUB_TOKEN`.
