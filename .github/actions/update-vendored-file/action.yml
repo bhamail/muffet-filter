@@ -1,0 +1,113 @@
+name: Update vendored file
+description: Fetch a file from a public GitHub repository and open or update a pull request with changes.
+
+inputs:
+  source-repository:
+    description: Public GitHub repository containing the upstream file, in owner/repository format.
+    required: true
+  source-file:
+    description: Path to the upstream file, relative to the repository root.
+    required: true
+  source-ref:
+    description: Branch, tag, or commit to fetch from.
+    required: false
+    default: main
+  destination-file:
+    description: Path to update, relative to the checked-out repository root.
+    required: true
+  executable:
+    description: Make a newly created destination executable; existing permissions are preserved.
+    required: false
+    default: 'false'
+  token:
+    description: Token used to create the branch and pull request.
+    required: false
+    default: ${{ github.token }}
+  pull-request-branch:
+    description: Branch used for the update pull request.
+    required: false
+    default: automation/update-vendored-file
+  pull-request-title:
+    description: Title for the update pull request.
+    required: false
+    default: Update vendored file
+  commit-message:
+    description: Commit message for the update.
+    required: false
+    default: Update vendored file
+
+outputs:
+  changed:
+    description: Whether the destination file changed.
+    value: ${{ steps.sync.outputs.changed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Fetch and update vendored file
+      id: sync
+      shell: bash
+      env:
+        SOURCE_REPOSITORY: ${{ inputs.source-repository }}
+        SOURCE_FILE: ${{ inputs.source-file }}
+        SOURCE_REF: ${{ inputs.source-ref }}
+        DESTINATION_FILE: ${{ inputs.destination-file }}
+        EXECUTABLE: ${{ inputs.executable }}
+      run: |
+        set -euo pipefail
+
+        if [[ ! "$SOURCE_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+          echo "::error::source-repository must be in owner/repository format"
+          exit 1
+        fi
+        if [[ -z "$SOURCE_FILE" || -z "$SOURCE_REF" || -z "$DESTINATION_FILE" ]]; then
+          echo "::error::source-file, source-ref, and destination-file must not be empty"
+          exit 1
+        fi
+        if [[ "$DESTINATION_FILE" == /* || "/$DESTINATION_FILE/" == *"/../"* ]]; then
+          echo "::error::destination-file must stay inside the checked-out repository"
+          exit 1
+        fi
+
+        source_url="https://raw.githubusercontent.com/$SOURCE_REPOSITORY/$SOURCE_REF/$SOURCE_FILE"
+        temporary_file="$(mktemp)"
+        trap 'rm -f -- "$temporary_file"' EXIT
+
+        echo "Fetching $SOURCE_REPOSITORY/$SOURCE_FILE at $SOURCE_REF"
+        curl --fail --location --silent --show-error --retry 3 \
+          --output "$temporary_file" "$source_url"
+
+        if [[ -f "$DESTINATION_FILE" ]] && cmp -s "$temporary_file" "$DESTINATION_FILE"; then
+          echo "Vendored file is already up to date"
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        mkdir -p "$(dirname "$DESTINATION_FILE")"
+        new_mode=""
+        if [[ ! -e "$DESTINATION_FILE" ]]; then
+          if [[ "$EXECUTABLE" == "true" ]]; then
+            new_mode=755
+          elif [[ "$EXECUTABLE" == "false" ]]; then
+            new_mode=644
+          else
+            echo "::error::executable must be true or false"
+            exit 1
+          fi
+        fi
+        cp "$temporary_file" "$DESTINATION_FILE"
+        if [[ -n "$new_mode" ]]; then
+          chmod "$new_mode" "$DESTINATION_FILE"
+        fi
+        echo "Updated $DESTINATION_FILE"
+        echo "changed=true" >> "$GITHUB_OUTPUT"
+
+    - name: Create or update pull request
+      uses: peter-evans/create-pull-request@v8
+      with:
+        token: ${{ inputs.token }}
+        add-paths: ${{ inputs.destination-file }}
+        branch: ${{ inputs.pull-request-branch }}
+        title: ${{ inputs.pull-request-title }}
+        commit-message: ${{ inputs.commit-message }}
+        body: Automated update of a vendored file from its upstream source.
